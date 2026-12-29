@@ -559,6 +559,84 @@
       color: var(--text-main);
     }
 
+    .date-pill-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .date-pill {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-elevated);
+      color: var(--text-soft);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.18s ease, color 0.18s ease, background-color 0.18s ease;
+    }
+
+    .date-pill:hover,
+    .date-pill:focus-within {
+      border-color: var(--border-strong);
+      color: var(--text-main);
+    }
+
+    .date-pill.has-value {
+      background: var(--gold-soft);
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    .date-pill svg {
+      width: 13px;
+      height: 13px;
+      flex-shrink: 0;
+    }
+
+    .date-pill-input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      border: 0;
+      margin: 0;
+      padding: 0;
+      cursor: pointer;
+      font-size: 16px; /* avoids iOS zoom */
+    }
+
+    .date-clear-btn {
+      appearance: none;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-elevated);
+      color: var(--text-muted);
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      font: inherit;
+      font-size: 13px;
+      line-height: 1;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      padding: 0;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .date-clear-btn:hover {
+      color: var(--text-main);
+      border-color: var(--border-strong);
+    }
+
     .composer-note-row {
       margin-top: 10px;
       display: none;
@@ -1650,7 +1728,17 @@
                 <option value="Lainnya">Lainnya</option>
               </select>
 
-              <input id="taskDueInput" class="field-date" type="date" aria-label="Tenggat waktu" />
+              <div class="date-pill-wrap">
+                <label class="date-pill" id="taskDuePill" for="taskDueInput">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="5" width="18" height="16" rx="2"/>
+                    <path d="M16 3v4M8 3v4M3 10h18"/>
+                  </svg>
+                  <span id="taskDueLabel">Pilih tanggal</span>
+                  <input id="taskDueInput" class="date-pill-input" type="date" aria-label="Pilih tanggal" />
+                </label>
+                <button type="button" id="taskDueClear" class="date-clear-btn hidden" title="Hapus tanggal" aria-label="Hapus tanggal">×</button>
+              </div>
             </div>
 
             <button type="button" id="toggleNoteBtn" class="btn-ghost">+ Catatan</button>
@@ -1958,6 +2046,9 @@
       const taskTitleInput = document.getElementById('taskTitleInput');
       const taskCategoryInput = document.getElementById('taskCategoryInput');
       const taskDueInput = document.getElementById('taskDueInput');
+      const taskDuePill = document.getElementById('taskDuePill');
+      const taskDueLabel = document.getElementById('taskDueLabel');
+      const taskDueClear = document.getElementById('taskDueClear');
       const taskNoteInput = document.getElementById('taskNoteInput');
       const toggleNoteBtn = document.getElementById('toggleNoteBtn');
       const composerNoteRow = document.getElementById('composerNoteRow');
@@ -2677,6 +2768,32 @@
         });
       });
 
+      function updateComposerDueUI() {
+        const val = taskDueInput.value;
+        if (val) {
+          const info = formatDue(val);
+          taskDueLabel.textContent = info ? info.label : val;
+          taskDuePill.classList.add('has-value');
+          taskDueClear.classList.remove('hidden');
+        } else {
+          taskDueLabel.textContent = 'Pilih tanggal';
+          taskDuePill.classList.remove('has-value');
+          taskDueClear.classList.add('hidden');
+        }
+      }
+
+      taskDueInput.addEventListener('change', updateComposerDueUI);
+      taskDueInput.addEventListener('input', updateComposerDueUI);
+      taskDueInput.addEventListener('click', () => {
+        if (typeof taskDueInput.showPicker === 'function') {
+          try { taskDueInput.showPicker(); } catch {}
+        }
+      });
+      taskDueClear.addEventListener('click', () => {
+        taskDueInput.value = '';
+        updateComposerDueUI();
+      });
+
       toggleNoteBtn.addEventListener('click', () => {
         const isOpen = composerNoteRow.classList.toggle('open');
         toggleNoteBtn.textContent = isOpen ? '− Tutup catatan' : '+ Catatan';
@@ -2695,6 +2812,7 @@
         taskTitleInput.value = '';
         taskNoteInput.value = '';
         taskDueInput.value = '';
+        updateComposerDueUI();
         composerNoteRow.classList.remove('open');
         toggleNoteBtn.textContent = '+ Catatan';
         taskTitleInput.focus();
