@@ -1141,6 +1141,111 @@
       color: var(--text-muted);
     }
 
+    .timer-config {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .timer-presets {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .preset-chip {
+      appearance: none;
+      border: 1px solid var(--border-subtle);
+      background: transparent;
+      color: var(--text-soft);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      padding: 4px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .preset-chip:hover {
+      border-color: var(--border-strong);
+      color: var(--text-main);
+    }
+
+    .preset-chip.active {
+      background: var(--gold-soft);
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    .timer-stepper {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 4px;
+      border-radius: 999px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .stepper-btn {
+      appearance: none;
+      border: none;
+      background: var(--surface);
+      color: var(--text-main);
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      font: inherit;
+      font-size: 15px;
+      font-weight: 500;
+      line-height: 1;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+
+    .stepper-btn:hover {
+      opacity: 0.88;
+    }
+
+    .stepper-btn:active {
+      transform: scale(0.92);
+    }
+
+    .stepper-input {
+      width: 46px;
+      border: none;
+      background: transparent;
+      color: var(--text-main);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      outline: none;
+      -moz-appearance: textfield;
+    }
+
+    .stepper-input::-webkit-outer-spin-button,
+    .stepper-input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    .stepper-unit {
+      font-size: 12px;
+      color: var(--text-muted);
+      padding-right: 8px;
+    }
+
     .focus-actions {
       display: flex;
       flex-wrap: wrap;
@@ -1773,7 +1878,9 @@
         sortBy: 'priority',
         search: '',
         composerPriority: 'medium',
-        focusTaskId: null
+        focusTaskId: null,
+        focusMinutes: 25,
+        breakMinutes: 5
       };
 
       // Focus timer state (non-persisted runtime)
@@ -1784,6 +1891,13 @@
         running: false,
         intervalId: null
       };
+
+      function clampMinutes(val, mode) {
+        const max = mode === 'focus' ? 180 : 60;
+        const n = Math.round(Number(val));
+        if (!Number.isFinite(n) || n < 1) return mode === 'focus' ? 25 : 5;
+        return Math.min(max, Math.max(1, n));
+      }
 
       let editingTaskId = null;
       let editPriorityValue = 'medium';
@@ -1804,6 +1918,10 @@
             state.theme = ['ivory', 'sepia', 'obsidian', 'auto'].includes(parsed.theme) ? parsed.theme : 'ivory';
             state.view = ['list', 'board', 'focus'].includes(parsed.view) ? parsed.view : 'list';
             state.sortBy = ['priority', 'due', 'newest', 'alpha'].includes(parsed.sortBy) ? parsed.sortBy : 'priority';
+            state.focusMinutes = clampMinutes(parsed.focusMinutes, 'focus');
+            state.breakMinutes = clampMinutes(parsed.breakMinutes, 'break');
+            timer.duration = state.focusMinutes * 60;
+            timer.secondsLeft = timer.duration;
           } else {
             state.tasks = defaultTasks.map(t => ({ ...t }));
           }
@@ -1818,7 +1936,9 @@
             tasks: state.tasks,
             theme: state.theme,
             view: state.view,
-            sortBy: state.sortBy
+            sortBy: state.sortBy,
+            focusMinutes: state.focusMinutes,
+            breakMinutes: state.breakMinutes
           }));
         } catch {
           // ignore storage quota / sandbox restrictions
@@ -2222,14 +2342,33 @@
                 </div>
               </div>
 
-              <div class="segmented" role="group" aria-label="Durasi timer">
-                <button type="button" class="seg-btn ${timer.mode === 'focus' ? 'active' : ''}" data-timer-mode="focus">25 mnt Fokus</button>
-                <button type="button" class="seg-btn ${timer.mode === 'break' ? 'active' : ''}" data-timer-mode="break">5 mnt Istirahat</button>
+              <div class="timer-config">
+                <div class="segmented" role="group" aria-label="Mode timer">
+                  <button type="button" class="seg-btn ${timer.mode === 'focus' ? 'active' : ''}" data-timer-mode="focus">${state.focusMinutes} mnt Fokus</button>
+                  <button type="button" class="seg-btn ${timer.mode === 'break' ? 'active' : ''}" data-timer-mode="break">${state.breakMinutes} mnt Istirahat</button>
+                </div>
+
+                <div class="timer-presets" role="group" aria-label="Preset durasi">
+                  ${(timer.mode === 'focus' ? [15, 25, 45, 60] : [5, 10, 15]).map(m => {
+                    const currentMins = timer.mode === 'focus' ? state.focusMinutes : state.breakMinutes;
+                    return `<button type="button" class="preset-chip ${currentMins === m ? 'active' : ''}" data-preset-mins="${m}">${m} mnt</button>`;
+                  }).join('')}
+                </div>
+
+                <div class="timer-stepper" aria-label="Atur durasi kustom">
+                  <button type="button" class="stepper-btn" id="timerMinusBtn" aria-label="Kurangi 1 menit">−</button>
+                  <input type="number" id="timerMinutesInput" class="stepper-input"
+                         min="1" max="${timer.mode === 'focus' ? 180 : 60}" step="1"
+                         value="${timer.mode === 'focus' ? state.focusMinutes : state.breakMinutes}"
+                         aria-label="Durasi dalam menit" />
+                  <span class="stepper-unit">menit</span>
+                  <button type="button" class="stepper-btn" id="timerPlusBtn" aria-label="Tambah 1 menit">+</button>
+                </div>
               </div>
 
               <div class="focus-actions">
                 <button type="button" class="btn-primary" id="timerToggleBtn">
-                  ${timer.running ? 'Jeda Timer' : 'Mulai Fokus'}
+                  ${timer.running ? 'Jeda Timer' : (timer.mode === 'focus' ? 'Mulai Fokus' : 'Mulai Istirahat')}
                 </button>
                 <button type="button" class="btn-ghost" id="timerResetBtn">Reset</button>
                 <button type="button" class="btn-ghost" id="focusCompleteBtn">Tandai Selesai</button>
@@ -2240,6 +2379,17 @@
           </div>
         `;
 
+        function applyCustomMinutes(rawVal) {
+          const nextMins = clampMinutes(rawVal, timer.mode);
+          stopTimer();
+          if (timer.mode === 'focus') state.focusMinutes = nextMins;
+          else state.breakMinutes = nextMins;
+          timer.duration = nextMins * 60;
+          timer.secondsLeft = timer.duration;
+          saveState();
+          renderFocusView();
+        }
+
         document.getElementById('timerToggleBtn').addEventListener('click', toggleTimer);
         document.getElementById('timerResetBtn').addEventListener('click', resetTimer);
         document.getElementById('focusCompleteBtn').addEventListener('click', () => {
@@ -2248,11 +2398,38 @@
           render();
         });
 
+        document.getElementById('timerMinusBtn').addEventListener('click', () => {
+          const cur = timer.mode === 'focus' ? state.focusMinutes : state.breakMinutes;
+          applyCustomMinutes(Math.max(1, cur - 1));
+        });
+
+        document.getElementById('timerPlusBtn').addEventListener('click', () => {
+          const cur = timer.mode === 'focus' ? state.focusMinutes : state.breakMinutes;
+          const max = timer.mode === 'focus' ? 180 : 60;
+          applyCustomMinutes(Math.min(max, cur + 1));
+        });
+
+        const minsInput = document.getElementById('timerMinutesInput');
+        minsInput.addEventListener('change', () => applyCustomMinutes(minsInput.value));
+        minsInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            applyCustomMinutes(minsInput.value);
+          }
+        });
+
+        focusView.querySelectorAll('[data-preset-mins]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            applyCustomMinutes(btn.dataset.presetMins);
+          });
+        });
+
         focusView.querySelectorAll('[data-timer-mode]').forEach(btn => {
           btn.addEventListener('click', () => {
             stopTimer();
             timer.mode = btn.dataset.timerMode;
-            timer.duration = timer.mode === 'focus' ? 25 * 60 : 5 * 60;
+            const mins = timer.mode === 'focus' ? state.focusMinutes : state.breakMinutes;
+            timer.duration = mins * 60;
             timer.secondsLeft = timer.duration;
             renderFocusView();
           });

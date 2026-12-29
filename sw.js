@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kala-pwa-v1';
+const CACHE_NAME = 'kala-pwa-v2';
 const APP_ASSETS = [
   './',
   './index.html',
